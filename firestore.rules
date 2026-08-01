@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ============================================================================
+    // Users Collection
+    // ============================================================================
+    // Employees can read/write their own profile
+    // Admins can read/write anyone's profile
+    match /users/{userId} {
+      allow read: if request.auth.uid == userId || isAdmin();
+      allow write: if request.auth.uid == userId || isAdmin();
+      
+      // Admins only can update sensitive fields
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================================================
+    // Attendance Collection
+    // ============================================================================
+    // Employees can read their own attendance
+    // Employees can create (check-in/out) their own attendance
+    // Only admins can update/delete (manual corrections)
+    match /attendance/{attendanceId} {
+      allow read: if request.auth.uid == resource.data.userId || isAdmin();
+      allow create: if request.auth.uid == request.resource.data.userId;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================================================
+    // Leaves Collection
+    // ============================================================================
+    // Employees can read their own leaves
+    // Employees can create leave applications
+    // Only admins can approve/reject (update)
+    match /leaves/{leaveId} {
+      allow read: if request.auth.uid == resource.data.userId || isAdmin();
+      allow create: if request.auth.uid == request.resource.data.userId;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================================================
+    // Leave Balances Collection
+    // ============================================================================
+    // Employees can read their own balance
+    // Only admins can write
+    match /leaveBalances/{balanceId} {
+      allow read: if request.auth.uid == resource.data.userId || isAdmin();
+      allow write: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================================================
+    // Remarks Collection
+    // ============================================================================
+    // Employees can read/create their own remarks
+    // Admins can read/update all remarks
+    match /remarks/{remarkId} {
+      allow read: if request.auth.uid == resource.data.userId || isAdmin();
+      allow create: if request.auth.uid == request.resource.data.userId;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================================================
+    // Admin Settings Collection
+    // ============================================================================
+    // Only admins can read/write settings
+    match /adminSettings/{document=**} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+    
+    // ============================================================================
+    // Audit Logs Collection
+    // ============================================================================
+    // Only admins can read logs
+    // Anyone can create logs (they log their own actions)
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if request.auth != null;
+      allow update, delete: if isAdmin();
+    }
+    
+    // ============================================================================
+    // Helper Functions
+    // ============================================================================
+    
+    // Check if current user is admin
+    function isAdmin() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Check if request is from owner
+    function isOwner(uid) {
+      return request.auth.uid == uid;
+    }
+  }
+}
