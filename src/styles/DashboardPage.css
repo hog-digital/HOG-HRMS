@@ -1,105 +1,62 @@
-.dashboard-container {
-  min-height: 100vh;
-  background-color: #f5f5f5;
-  display: flex;
-  flex-direction: column;
+import React, { useContext } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AuthContext } from '../context/AuthContext';
+import { authService } from '../services/firebaseService';
+import '../styles/DashboardPage.css';
+
+function DashboardPage() {
+  const { userProfile } = useContext(AuthContext);
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await authService.logout();
+    navigate('/login');
+  };
+
+  return (
+    <div className="dashboard-container">
+      <nav className="navbar">
+        <div className="nav-left">
+          <h2>🏢 HOG Digital HRMS</h2>
+        </div>
+        <div className="nav-right">
+          <span>👤 Welcome, <strong>{userProfile?.name || 'User'}</strong>!</span>
+          <button onClick={handleLogout} className="logout-btn">Logout</button>
+        </div>
+      </nav>
+
+      <div className="dashboard-content">
+        <h1>Dashboard</h1>
+        <p>Welcome to HOG Digital HRMS!</p>
+
+        <div className="dashboard-grid">
+          <div 
+            className="card" 
+            onClick={() => navigate('/attendance')} 
+            style={{ cursor: 'pointer' }}
+          >
+            <h3>🕐 Check In / Check Out</h3>
+            <p>Track your daily attendance</p>
+          </div>
+
+          <div className="card">
+            <h3>📊 Reports</h3>
+            <p>Coming soon...</p>
+          </div>
+
+          <div className="card">
+            <h3>📅 Leave Management</h3>
+            <p>Coming in next update...</p>
+          </div>
+
+          <div className="card">
+            <h3>⚙️ Settings</h3>
+            <p>Coming soon...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
-.navbar {
-  background: linear-gradient(135deg, #2B3152 0%, #4A5F96 100%);
-  color: white;
-  padding: 15px 30px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  flex-wrap: wrap;
-  gap: 15px;
-}
-
-.navbar h2 {
-  color: #F47920;
-  font-size: 22px;
-  font-weight: bold;
-  margin: 0;
-}
-
-.nav-left {
-  display: flex;
-  align-items: center;
-}
-
-.nav-right {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.nav-right span {
-  font-size: 14px;
-  color: #e0e0e0;
-}
-
-.nav-right button {
-  background-color: #F47920;
-  padding: 8px 15px;
-  font-size: 12px;
-  font-weight: bold;
-}
-
-.dashboard-content {
-  padding: 30px;
-  max-width: 1200px;
-  margin: 0 auto;
-  width: 100%;
-  flex: 1;
-}
-
-.dashboard-content h1 {
-  color: #2B3152;
-  margin-bottom: 10px;
-  font-size: 28px;
-  font-weight: bold;
-}
-
-.dashboard-content > p {
-  color: #666;
-  margin-bottom: 30px;
-  font-size: 14px;
-}
-
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 20px;
-  margin-top: 20px;
-}
-
-.card {
-  background: white;
-  padding: 25px;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  cursor: pointer;
-  transition: all 0.3s ease;
-  border-top: 4px solid #F47920;
-}
-
-.card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 8px 20px rgba(244, 121, 32, 0.2);
-}
-
-.card h3 {
-  color: #F47920;
-  margin-bottom: 15px;
-  font-size: 18px;
-  font-weight: bold;
-}
-
-.card p {
-  color: #999;
-  font-size: 14px;
-  font-style: italic;
-}
+export default DashboardPage;
