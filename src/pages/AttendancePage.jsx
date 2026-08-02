@@ -1,49 +1,47 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { attendanceService } from '../services/firebaseService';
 import '../styles/AttendancePage.css';
 
 function AttendancePage() {
-  const { userProfile } = useContext(AuthContext);
   const navigate = useNavigate();
-  
+  const { userProfile } = useContext(AuthContext);
   const [attendance, setAttendance] = useState(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
-  const [messageType, setMessageType] = useState('');
+  const [messageType, setMessageType] = useState('info');
 
-  // Format time
-  const formatTime = (timeObj) => {
-    if (!timeObj) return 'Not checked';
-    const date = timeObj.toDate ? timeObj.toDate() : new Date(timeObj);
-    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-  };
+  useEffect(() => {
+    loadAttendance();
+  }, []);
 
-  // Calculate working hours
-  const calculateHours = (checkIn, checkOut, totalBreak) => {
-    if (!checkIn || !checkOut) return 0;
-    const start = checkIn.toDate ? checkIn.toDate() : new Date(checkIn);
-    const end = checkOut.toDate ? checkOut.toDate() : new Date(checkOut);
-    const total = (end - start) / (1000 * 60 * 60);
-    const breakTime = totalBreak || 0;
-    return (total - breakTime).toFixed(2);
-  };
-
-  // CHECK IN - Save to Firebase AND set state
-  const handleCheckIn = async () => {
-    if (attendance?.checkInTime) {
-      setMessage('❌ Already checked in today!');
+  const loadAttendance = async () => {
+    try {
+      const today = new Date().toLocaleDateString();
+      const data = await attendanceService.getAttendanceByDate(userProfile?.uid, today);
+      setAttendance(data || {});
+    } catch (error) {
+      setMessage('Error loading attendance: ' + error.message);
       setMessageType('error');
-      return;
     }
+  };
 
+  const calculateHours = (checkInTime, checkOutTime, breakTime = 0) => {
+    const checkIn = new Date(checkInTime).getTime();
+    const checkOut = new Date(checkOutTime).getTime();
+    const totalMilliseconds = checkOut - checkIn - breakTime;
+    const hours = (totalMilliseconds / (1000 * 60 * 60)).toFixed(2);
+    return hours;
+  };
+
+  const handleCheckIn = async () => {
     try {
       setLoading(true);
       setMessage('');
-      
+
       if (!navigator.geolocation) {
-        setMessage('❌ GPS not available');
+        setMessage('❌ GPS not available on this device');
         setMessageType('error');
         setLoading(false);
         return;
@@ -53,23 +51,127 @@ function AttendancePage() {
         async (position) => {
           try {
             const { latitude, longitude } = position.coords;
-            const now = new Date();
+            const checkInTime = new Date();
 
-            await attendanceService.checkIn(latitude, longitude);
+            await attendanceService.checkIn(userProfile?.uid, {
+              checkInTime,
+              checkInLocation: { latitude, longitude },
+            });
 
             setAttendance({
-              docId: null, // Will store the ID from Firebase
-              checkInTime: now,
+              checkInTime,
               checkInLocation: { latitude, longitude },
-              checkOutTime: null,
-              checkOutLocation: null,
               onBreak: false,
-              breaks: [],
               totalBreakTime: 0,
-              status: 'present'
             });
 
             setMessage('✅ Check In Successful!');
+            setMessageType('success');
+          } catch (error) {
+            setMessage('❌ Error: ' + error.message);
+            setMessageType('error');
+          }
+          setLoading(false);
+        },
+        (error) => {
+          setMessage('❌ Location error: ' + error.message);
+          setMessageType('error');
+          setLoading(false);
+        }
+      );
+    } catch (error) {
+      setMessage('❌ ' + error.message);
+      setMessageType('error');
+      setLoading(false);
+    }
+  };
+
+  const handleTakeBreak = () => {
+    if (!attendance?.checkInTime) {
+      setMessage('❌ Not checked in!');
+      setMessageType('error');
+      return;
+    }
+    if (attendance?.onBreak) {
+      setMessage('❌ Already on break!');
+      setMessageType('error');
+      return;
+    }
+
+    setAttendance({
+      ...attendance,
+      onBreak: true,
+      breakStartTime: new Date(),
+    });
+    setMessage('✅ Break Started');
+    setMessageType('success');
+  };
+
+  const handleResumeWork = () => {
+    if (!attendance?.onBreak) {
+      setMessage('❌ Not on break!');
+      setMessageType('error');
+      return;
+    }
+
+    const breakDuration = new Date() - new Date(attendance.breakStartTime);
+    const totalBreak = (attendance.totalBreakTime || 0) + breakDuration;
+
+    setAttendance({
+      ...attendance,
+      onBreak: false,
+      totalBreakTime: totalBreak,
+    });
+    setMessage('✅ Resumed Work');
+    setMessageType('success');
+  };
+
+  const handleCheckOut = async () => {
+    if (!attendance?.checkInTime) {
+      setMessage('❌ Not checked in!');
+      setMessageType('error');
+      return;
+    }
+    if (attendance?.onBreak) {
+      setMessage('❌ Still on break. Resume first!');
+      setMessageType('error');
+      return;
+    }
+    if (attendance?.checkOutTime) {
+      setMessage('❌ Already checked out!');
+      setMessageType('error');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setMessage('');
+
+      if (!navigator.geolocation) {
+        setMessage('❌ GPS not available');
+        setLoading(false);
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          try {
+            const { latitude, longitude } = position.coords;
+            const checkOutTime = new Date();
+            const actualHours = calculateHours(
+              attendance.checkInTime,
+              checkOutTime,
+              attendance.totalBreakTime || 0
+            );
+
+            setAttendance({
+              ...attendance,
+              checkOutTime,
+              checkOutLocation: { latitude, longitude },
+              actualWorkingHours: parseFloat(actualHours),
+            });
+
+            setMessage('✅ Check Out Successful!');
             setMessageType('success');
             setLoading(false);
           } catch (error) {
@@ -91,179 +193,6 @@ function AttendancePage() {
     }
   };
 
-  // TAKE BREAK - Only update state and Firebase, NO queries
-  const handleTakeBreak = async () => {
-    if (!attendance?.checkInTime) {
-      setMessage('❌ Not checked in. Check in first!');
-      setMessageType('error');
-      return;
-    }
-
-    if (attendance?.onBreak) {
-      setMessage('❌ Already on break!');
-      setMessageType('error');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      
-      // Update state ONLY - this is enough
-      setAttendance({
-        ...attendance,
-        onBreak: true,
-        currentBreakStartTime: new Date()
-      });
-
-      setMessage('✅ Break Started!');
-      setMessageType('success');
-      setLoading(false);
-    } catch (error) {
-      setMessage('❌ ' + error.message);
-      setMessageType('error');
-      setLoading(false);
-    }
-  };
-
-  // RESUME WORK - Only update state and Firebase, NO queries
-  const handleResumeWork = async () => {
-    if (!attendance?.onBreak) {
-      setMessage('❌ Not on break!');
-      setMessageType('error');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      
-      const breakStart = attendance.currentBreakStartTime;
-      const breakEnd = new Date();
-      const breakDuration = (breakEnd - breakStart) / (1000 * 60 * 60);
-
-      const existingBreaks = attendance.breaks || [];
-      const updatedBreaks = [
-        ...existingBreaks,
-        {
-          startTime: breakStart,
-          endTime: breakEnd,
-          duration: parseFloat(breakDuration.toFixed(2))
-        }
-      ];
-
-      const totalBreakTime = updatedBreaks.reduce((sum, b) => sum + b.duration, 0);
-
-      // Update state ONLY - this is enough
-      setAttendance({
-        ...attendance,
-        onBreak: false,
-        currentBreakStartTime: null,
-        breaks: updatedBreaks,
-        totalBreakTime: parseFloat(totalBreakTime.toFixed(2))
-      });
-
-      setMessage('✅ Work Resumed!');
-      setMessageType('success');
-      setLoading(false);
-    } catch (error) {
-      setMessage('❌ ' + error.message);
-      setMessageType('error');
-      setLoading(false);
-    }
-  };
-
-  // CHECK OUT - Save to Firebase AND update state
-  const handleCheckOut = async () => {
-  if (!attendance?.checkInTime) {
-    setMessage('❌ Not checked in!');
-    setMessageType('error');
-    return;
-  }
-
-  if (attendance?.onBreak) {
-    setMessage('❌ Still on break. Resume work first!');
-    setMessageType('error');
-    return;
-  }
-
-  if (attendance?.checkOutTime) {
-    setMessage('❌ Already checked out!');
-    setMessageType('error');
-    return;
-  }
-
-  try {
-    setLoading(true);
-    setMessage('');
-
-    if (!navigator.geolocation) {
-      setMessage('❌ GPS not available');
-      setMessageType('error');
-      setLoading(false);
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const { latitude, longitude } = position.coords;
-          const checkOutTime = new Date();
-
-          // Calculate working hours (excluding breaks)
-          const actualHours = calculateHours(
-            attendance.checkInTime,
-            checkOutTime,
-            attendance.totalBreakTime
-          );
-
-          // Update state only - no Firebase call
-          setAttendance({
-            ...attendance,
-            checkOutTime: checkOutTime,
-            checkOutLocation: { latitude, longitude },
-            actualWorkingHours: parseFloat(actualHours)
-          });
-
-          setMessage('✅ Check Out Successful!');
-          setMessageType('success');
-          setLoading(false);
-        } catch (error) {
-          setMessage('❌ ' + error.message);
-          setMessageType('error');
-          setLoading(false);
-        }
-      },
-      (error) => {
-        setMessage('❌ Location error: ' + error.message);
-        setMessageType('error');
-        setLoading(false);
-      }
-    );
-  } catch (error) {
-    setMessage('❌ ' + error.message);
-    setMessageType('error');
-    setLoading(false);
-  }
-};
-
-  // Get status
-  const getStatus = () => {
-    if (!attendance) {
-      return { text: 'Not Checked In', icon: '⭕', status: 'default' };
-    }
-    if (attendance.onBreak) {
-      return { text: `On Break since ${formatTime(attendance.currentBreakStartTime)}`, icon: '☕', status: 'break' };
-    }
-    if (attendance.checkInTime && !attendance.checkOutTime) {
-      return { text: `Checked In at ${formatTime(attendance.checkInTime)}`, icon: '🟢', status: 'checkedin' };
-    }
-    if (attendance.checkInTime && attendance.checkOutTime) {
-      const actualHours = calculateHours(attendance.checkInTime, attendance.checkOutTime, attendance.totalBreakTime);
-      return { text: `Completed - ${actualHours} hours worked`, icon: '✅', status: 'completed' };
-    }
-  };
-
-  const status = getStatus();
-
   return (
     <div className="attendance-container">
       <nav className="navbar">
@@ -271,8 +200,9 @@ function AttendancePage() {
           <h2>🏢 HOG Digital HRMS</h2>
         </div>
         <div className="nav-right">
-          <span>👤 {userProfile?.name}</span>
-          <button onClick={() => navigate('/dashboard')}>Back to Dashboard</button>
+          <button onClick={() => navigate('/dashboard')} className="back-btn">
+            Back to Dashboard
+          </button>
         </div>
       </nav>
 
@@ -280,99 +210,80 @@ function AttendancePage() {
         <h1>📊 Attendance</h1>
 
         {message && (
-          <div className={`message ${messageType}`}>
+          <div className={`message message-${messageType}`}>
             {message}
           </div>
         )}
 
         <div className="status-card">
-          <div className="status-header">
-            <span className="status-icon">{status.icon}</span>
-            <div className="status-text">
-              <h3>Today's Status</h3>
-              <p>{status.text}</p>
+          <h3>Today's Status</h3>
+          <div className="status-info">
+            <span className="status-label">Check In:</span>
+            <span>{attendance?.checkInTime ? new Date(attendance.checkInTime).toLocaleTimeString() : 'Not Checked In'}</span>
+          </div>
+
+          {attendance?.onBreak && (
+            <div className="status-info">
+              <span className="status-label">Status:</span>
+              <span>🟠 On Break</span>
             </div>
-          </div>
+          )}
 
-          <div className="button-group">
-            {!attendance && (
-              <button className="btn btn-checkin" onClick={handleCheckIn} disabled={loading}>
-                {loading ? '⏳ Checking In...' : '🟢 Check In'}
-              </button>
-            )}
+          {!attendance?.onBreak && attendance?.checkInTime && (
+            <div className="status-info">
+              <span className="status-label">Status:</span>
+              <span>🟢 Working</span>
+            </div>
+          )}
 
-            {attendance && !attendance.checkOutTime && !attendance.onBreak && (
-              <>
-                <button className="btn btn-break" onClick={handleTakeBreak} disabled={loading}>
-                  {loading ? '⏳ Starting Break...' : '☕ Take Break'}
-                </button>
-                <button className="btn btn-checkout" onClick={handleCheckOut} disabled={loading}>
-                  {loading ? '⏳ Checking Out...' : '🔴 Check Out'}
-                </button>
-              </>
-            )}
+          {attendance?.checkOutTime && (
+            <div className="status-info">
+              <span className="status-label">Check Out:</span>
+              <span>{new Date(attendance.checkOutTime).toLocaleTimeString()}</span>
+            </div>
+          )}
 
-            {attendance?.onBreak && (
-              <button className="btn btn-resume" onClick={handleResumeWork} disabled={loading}>
-                {loading ? '⏳ Resuming...' : '✅ Resume Work'}
-              </button>
-            )}
-
-            {attendance?.checkInTime && attendance?.checkOutTime && (
-              <div className="attendance-complete">
-                <p>✅ Attendance marked for today</p>
-              </div>
-            )}
-          </div>
+          {attendance?.actualWorkingHours && (
+            <div className="status-info">
+              <span className="status-label">Working Hours:</span>
+              <span>{attendance.actualWorkingHours} hrs</span>
+            </div>
+          )}
         </div>
 
-        {attendance?.checkInTime && (
-          <div className="details-card">
-            <h3>📝 Attendance Details</h3>
-            <table>
-              <tbody>
-                <tr>
-                  <td><strong>Check In Time:</strong></td>
-                  <td>{formatTime(attendance.checkInTime)}</td>
-                </tr>
-                {attendance.breaks && attendance.breaks.length > 0 && (
-                  <tr>
-                    <td><strong>Breaks Taken:</strong></td>
-                    <td>
-                      {attendance.breaks.map((brk, idx) => (
-                        <div key={idx}>
-                          Break {idx + 1}: {formatTime(brk.startTime)} - {formatTime(brk.endTime)} ({brk.duration} hour{brk.duration !== 1 ? 's' : ''})
-                        </div>
-                      ))}
-                    </td>
-                  </tr>
-                )}
-                {attendance.totalBreakTime > 0 && (
-                  <tr>
-                    <td><strong>Total Break Time:</strong></td>
-                    <td>{attendance.totalBreakTime} hour{attendance.totalBreakTime !== 1 ? 's' : ''}</td>
-                  </tr>
-                )}
-                {attendance.checkOutTime && (
-                  <>
-                    <tr>
-                      <td><strong>Check Out Time:</strong></td>
-                      <td>{formatTime(attendance.checkOutTime)}</td>
-                    </tr>
-                    <tr>
-                      <td><strong>Actual Working Hours:</strong></td>
-                      <td>{calculateHours(attendance.checkInTime, attendance.checkOutTime, attendance.totalBreakTime)} hours</td>
-                    </tr>
-                  </>
-                )}
-                <tr>
-                  <td><strong>Status:</strong></td>
-                  <td className="status-present">{attendance.status?.toUpperCase()}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        )}
+        <div className="buttons-group">
+          <button
+            onClick={handleCheckIn}
+            disabled={attendance?.checkInTime || loading}
+            className="btn btn-primary"
+          >
+            {loading ? '⏳ Loading...' : '✅ Check In'}
+          </button>
+
+          <button
+            onClick={handleTakeBreak}
+            disabled={!attendance?.checkInTime || attendance?.onBreak || attendance?.checkOutTime || loading}
+            className="btn btn-warning"
+          >
+            ☕ Take Break
+          </button>
+
+          <button
+            onClick={handleResumeWork}
+            disabled={!attendance?.onBreak || loading}
+            className="btn btn-info"
+          >
+            ▶️ Resume Work
+          </button>
+
+          <button
+            onClick={handleCheckOut}
+            disabled={!attendance?.checkInTime || attendance?.checkOutTime || loading}
+            className="btn btn-danger"
+          >
+            {loading ? '⏳ Loading...' : '🛑 Check Out'}
+          </button>
+        </div>
       </div>
     </div>
   );
