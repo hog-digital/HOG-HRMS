@@ -13,19 +13,16 @@ function AttendancePage() {
   const [messageType, setMessageType] = useState('info');
 
   useEffect(() => {
-    loadAttendance();
-  }, []);
-
-  const loadAttendance = async () => {
-    try {
+    if (userProfile?.uid) {
       const today = new Date().toLocaleDateString();
-      const data = await attendanceService.getAttendanceByDate(userProfile?.uid, today);
-      setAttendance(data || {});
-    } catch (error) {
-      setMessage('Error loading attendance: ' + error.message);
-      setMessageType('error');
+      attendanceService.getAttendanceByDate(userProfile?.uid, today)
+        .then(data => setAttendance(data || {}))
+        .catch(error => {
+          setMessage('Error loading attendance: ' + error.message);
+          setMessageType('error');
+        });
     }
-  };
+  }, [userProfile?.uid]);
 
   const calculateHours = (checkInTime, checkOutTime, breakTime = 0) => {
     const checkIn = new Date(checkInTime).getTime();
