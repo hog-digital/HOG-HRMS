@@ -2,7 +2,6 @@ import React, { useState, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { attendanceService } from '../services/firebaseService';
-import { auth } from '../config/firebase';
 import '../styles/AttendancePage.css';
 
 function AttendancePage() {
