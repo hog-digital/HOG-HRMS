@@ -30,7 +30,7 @@ function LoginPage() {
   <div className="login-box">
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '15px', marginBottom: '30px' }}>
       <img 
-        src="/HOG LOGO CDR.png" 
+        <img src="/logo-login.png" 
         alt="HOG Digital Logo" 
         style={{ 
           height: '60px', 
