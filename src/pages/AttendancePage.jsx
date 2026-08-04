@@ -193,9 +193,20 @@ function AttendancePage() {
   return (
     <div className="attendance-container">
       <nav className="navbar">
-        <div className="nav-left">
-          <h2>🏢 HOG Digital HRMS</h2>
-        </div>
+  <div className="nav-left">
+    <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+      <img 
+        src="/logo.png" 
+        alt="HOG Digital Logo" 
+        style={{ 
+          height: '50px', 
+          width: 'auto',
+          objectFit: 'contain'
+        }}
+      />
+      <h2 style={{ margin: 0, fontSize: '24px' }}>HOG Digital HRMS</h2>
+    </div>
+  </div>
         <div className="nav-right">
           <button onClick={() => navigate('/dashboard')} className="back-btn">
             Back to Dashboard

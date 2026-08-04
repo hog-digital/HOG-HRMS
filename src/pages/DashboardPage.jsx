@@ -16,12 +16,23 @@ function DashboardPage() {
   return (
     <div className="dashboard-container">
       <nav className="navbar">
-        <div className="nav-left">
-          <h2>🏢 HOG Digital HRMS</h2>
-        </div>
+  <div className="nav-left">
+    <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+      <img 
+        src="/logo.png" 
+        alt="HOG Digital Logo" 
+        style={{ 
+          height: '50px', 
+          width: 'auto',
+          objectFit: 'contain'
+        }}
+      />
+      <h2 style={{ margin: 0, fontSize: '24px' }}>HOG Digital HRMS</h2>
+    </div>
+  </div>
         <div className="nav-right">
-          <span>👤 Welcome, <strong>{userProfile?.name}</strong>!</span>
-          <button onClick={handleLogout}>Logout</button>
+          <span>👤 Welcome, <strong>{userProfile?.name || 'User'}</strong>!</span>
+          <button onClick={handleLogout} className="logout-btn">Logout</button>
         </div>
       </nav>
 
@@ -53,6 +64,18 @@ function DashboardPage() {
             <h3>⚙️ Settings</h3>
             <p>Coming soon...</p>
           </div>
+
+          {/* Admin Panel - Only show to admin */}
+          {userProfile?.role === 'admin' && (
+            <div 
+              className="card admin-card"
+              onClick={() => navigate('/admin')} 
+              style={{ cursor: 'pointer' }}
+            >
+              <h3>⚙️ Admin Panel</h3>
+              <p>Manage employees and system</p>
+            </div>
+          )}
         </div>
       </div>
     </div>

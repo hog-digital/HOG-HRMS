@@ -4,6 +4,7 @@ import { AuthContext } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import AttendancePage from './pages/AttendancePage';
+import AdminPanel from './pages/AdminPanel';
 // import LeaveIndex from './pages/leave/LeaveIndex';  // DISABLED TEMPORARILY
 
 function App() {
@@ -21,6 +22,11 @@ function App() {
         <Route 
           path="/dashboard" 
           element={isAuthenticated ? <DashboardPage /> : <Navigate to="/login" />} 
+        />
+        
+        <Route 
+          path="/admin" 
+          element={isAuthenticated ? <AdminPanel /> : <Navigate to="/login" />} 
         />
         
         <Route 

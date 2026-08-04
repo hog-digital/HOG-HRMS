@@ -27,8 +27,19 @@ function LoginPage() {
 
   return (
     <div className="login-container">
-      <div className="login-box">
-        <h1>🏢 HOG Digital HRMS</h1>
+  <div className="login-box">
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '15px', marginBottom: '30px' }}>
+      <img 
+        src="/HOG LOGO CDR.png" 
+        alt="HOG Digital Logo" 
+        style={{ 
+          height: '60px', 
+          width: 'auto',
+          objectFit: 'contain'
+        }}
+      />
+      <h1 style={{ margin: 0, fontSize: '28px' }}>HOG Digital HRMS</h1>
+    </div>
         
         <form onSubmit={handleLogin}>
           <div className="form-group">
