@@ -12,38 +12,18 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      console.log('=== AUTH CONTEXT DEBUG ===');
-      console.log('User logged in:', user?.email);
-      console.log('User UID:', user?.uid);
-      
       if (user) {
         try {
-          console.log('Attempting to fetch Firestore document...');
-          console.log('Collection: users');
-          console.log('Document ID:', user.uid);
-          
           const userDocRef = doc(db, 'users', user.uid);
-          console.log('Document reference created:', userDocRef);
-          
           const userDocSnap = await getDoc(userDocRef);
-          console.log('Document snapshot received');
-          console.log('Document exists:', userDocSnap.exists());
           
           if (userDocSnap.exists()) {
-            const data = userDocSnap.data();
-            console.log('Document data:', data);
-            console.log('Name field:', data.name);
-            
-            const profileData = {
+            setUserProfile({
               uid: user.uid,
               email: user.email,
-              ...data,
-            };
-            console.log('Setting profile to:', profileData);
-            setUserProfile(profileData);
+              ...userDocSnap.data(),
+            });
           } else {
-            console.warn('DOCUMENT NOT FOUND in Firestore!');
-            console.warn('Checked UID:', user.uid);
             setUserProfile({
               uid: user.uid,
               email: user.email,
@@ -53,14 +33,11 @@ export function AuthProvider({ children }) {
           }
           setIsAuthenticated(true);
         } catch (error) {
-          console.error('ERROR fetching document:', error);
-          console.error('Error message:', error.message);
-          console.error('Error code:', error.code);
+          console.error('Error loading user profile:', error);
           setUserProfile({ uid: user.uid, email: user.email, name: 'User' });
           setIsAuthenticated(true);
         }
       } else {
-        console.log('No user logged in');
         setUserProfile(null);
         setIsAuthenticated(false);
       }
